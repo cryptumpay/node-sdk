@@ -68,9 +68,32 @@ export type TCurrencyEntry = {
   cryptoMaxAmount: string;
   transferFee?: string;
   serviceFeePercent?: string;
+  depositEnabled: boolean;
+  withdrawalEnabled: boolean;
+  currencyLogoUrl: string;
+  blockchainLogoUrl: string;
 };
 
 export type TGetCurrenciesResponse = TCurrencyEntry[];
+
+export type TFeeSide = 'customer' | 'merchant';
+
+export type TWithdrawalCurrencyEntry = {
+  cryptoCurrency: string;
+  cryptoBlockchain: string;
+  transferFee: string;
+};
+
+export type TGetProjectResponse = {
+  id: string;
+  title: string | null;
+  balance: string;
+  canWithdraw: boolean;
+  isActive: boolean;
+  transferFeeSide: TFeeSide;
+  serviceFeeSide: TFeeSide;
+  withdrawalCurrencies: TWithdrawalCurrencyEntry[];
+};
 
 export type TWithdrawRequest = {
   currency: string;

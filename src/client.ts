@@ -13,6 +13,7 @@ import {
   TGetWithdrawalRequest,
   TGetWithdrawalResponse,
   TGetCurrenciesResponse,
+  TGetProjectResponse,
 } from './types';
 
 export class CryptumPayClient {
@@ -100,6 +101,10 @@ export class CryptumPayClient {
 
   public async getCurrencies (): Promise<TResponse<TGetCurrenciesResponse>> {
     return await this.makeRequest<TGetCurrenciesResponse>('/v1/currencies', 'GET');
+  }
+
+  public async getProject (): Promise<TResponse<TGetProjectResponse>> {
+    return await this.makeRequest<TGetProjectResponse>('/v1/project', 'GET');
   }
 
   public async withdraw (params: TWithdrawRequest): Promise<TResponse<TWithdrawResponse>> {

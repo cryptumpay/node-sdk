@@ -256,6 +256,37 @@ Either way, fulfill the order as soon as you see `paid` — don't wait for `sett
 
 ## Withdrawals
 
+### Project Balance
+
+```ts
+const response = await client.getProject();
+
+if (response.errorObject) {
+  console.error(response.errorObject);
+} else {
+  const { balance, canWithdraw, withdrawalCurrencies } = response.data;
+  const [{ cryptoCurrency, cryptoBlockchain, transferFee }] = withdrawalCurrencies;
+
+  console.log(`Balance: ${balance} ${cryptoCurrency} (${cryptoBlockchain}), fee: ${transferFee}`);
+  console.log('Can withdraw:', canWithdraw);
+}
+```
+
+Returns:
+
+| Field | Description |
+|-------|-------------|
+| `id` | Project ID |
+| `title` | Project name |
+| `balance` | Project balance as a decimal string, in the withdrawal currency |
+| `canWithdraw` | `true` if `withdraw()` is available: your account has passed verification (KYC, and KYB if requested) and the project is verified |
+| `isActive` | Whether the project is active |
+| `transferFeeSide` | Who pays the network fee on incoming payments: `customer` or `merchant` |
+| `serviceFeeSide` | Who pays the CryptumPay service fee on incoming payments: `customer` or `merchant` |
+| `withdrawalCurrencies` | Currencies you can withdraw in: `{ cryptoCurrency, cryptoBlockchain, transferFee }`. Pass `cryptoCurrency` / `cryptoBlockchain` as `currency` / `blockchain` to `withdraw()` |
+
+`transferFee` is charged on top of the withdrawal amount, so the largest amount you can withdraw is `balance − transferFee`.
+
 ### Initiating a Withdrawal
 
 ```ts
@@ -284,6 +315,8 @@ if (response.errorObject) {
 | `extra` | ❌ | Memo/tag for blockchains that require it (e.g. XRP, TON) |
 
 > ⚠️ Withdrawal endpoints require an IP whitelist configured for your API key in the merchant console, otherwise requests are rejected.
+
+> ⚠️ Withdrawals are available only when `canWithdraw` in `getProject()` is `true`; otherwise `withdraw()` returns appCode `8003`.
 
 Returns `{ id: string }` — the withdrawal ID used to track its status.
 
@@ -353,6 +386,7 @@ CRYPTUMPAY_API_SECRET=your_api_secret
 | `createOrder(params)` | Create a new order (fiat- or crypto-priced) |
 | `getOrder(orderId)` | Retrieve order details |
 | `getCurrencies()` | List cryptocurrencies/networks available for payment, with limits and fees |
+| `getProject()` | Get project balance, withdrawal availability and withdrawal currencies |
 | `withdraw(params)` | Initiate a crypto withdrawal |
 | `getWithdrawal(params)` | Retrieve withdrawal status |
 
