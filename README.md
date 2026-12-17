@@ -265,9 +265,9 @@ if (response.errorObject) {
   console.error(response.errorObject);
 } else {
   const { balance, canWithdraw, withdrawalCurrencies } = response.data;
-  const [{ cryptoCurrency, cryptoBlockchain, transferFee }] = withdrawalCurrencies;
+  const [{ cryptoCurrency, cryptoBlockchain, transferFee, transferFeeMin }] = withdrawalCurrencies;
 
-  console.log(`Balance: ${balance} ${cryptoCurrency} (${cryptoBlockchain}), fee: ${transferFee}`);
+  console.log(`Balance: ${balance} ${cryptoCurrency} (${cryptoBlockchain}), fee: ${transferFeeMin === transferFee ? transferFee : `${transferFeeMin} – ${transferFee}`}`);
   console.log('Can withdraw:', canWithdraw);
 }
 ```
@@ -283,9 +283,43 @@ Returns:
 | `isActive` | Whether the project is active |
 | `transferFeeSide` | Who pays the network fee on incoming payments: `customer` or `merchant` |
 | `serviceFeeSide` | Who pays the CryptumPay service fee on incoming payments: `customer` or `merchant` |
-| `withdrawalCurrencies` | Currencies you can withdraw in: `{ cryptoCurrency, cryptoBlockchain, transferFee }`. Pass `cryptoCurrency` / `cryptoBlockchain` as `currency` / `blockchain` to `withdraw()` |
+| `withdrawalCurrencies` | Currencies you can withdraw in: `{ cryptoCurrency, cryptoBlockchain, transferFee, transferFeeMin }`. Pass `cryptoCurrency` / `cryptoBlockchain` as `currency` / `blockchain` to `withdraw()` |
 
-`transferFee` is charged on top of the withdrawal amount, so the largest amount you can withdraw is `balance − transferFee`.
+The withdrawal fee is charged on top of the withdrawal amount. `transferFee` is the maximal fee, so withdrawing `balance − transferFee` always succeeds. If `transferFeeMin` is less than `transferFee`, the fee depends on the destination address and may be lower — get the exact fee and the largest amount you can withdraw to a given address with `estimateWithdrawal()`.
+
+### Estimating the Withdrawal Fee
+
+In some networks (e.g. USDT on Tron) the fee depends on the destination address: sending to an address whose token balance is non-zero right now is cheaper than sending to an address with a zero balance. Only the current balance matters: an address that held the token in the past but is empty now costs the higher fee. Call `estimateWithdrawal()` right before `withdraw()`:
+
+```ts
+const estimate = await client.estimateWithdrawal({
+  currency: 'usdt',
+  blockchain: 'tron',
+  address: 'TYourWalletAddressHere',
+});
+
+if (estimate.errorObject) {
+  if (estimate.errorObject.httpCode === 429) {
+    await new Promise((resolve) => setTimeout(resolve, (estimate.errorObject.retryAfter ?? 1) * 1000));
+  }
+} else {
+  const { transferFee, maxAmount } = estimate.data;
+  console.log(`Fee: ${transferFee}, you can withdraw up to ${maxAmount}`);
+}
+```
+
+Returns:
+
+| Field | Description |
+|-------|-------------|
+| `transferFee` | Fee for a withdrawal to this address right now. If it can't be calculated at the moment, the maximal fee is returned |
+| `isAddressDependent` | `true` if the fee in this network depends on the destination address |
+| `balance` | Project balance |
+| `maxAmount` | Largest amount you can withdraw to this address: `max(0, balance − transferFee)` |
+
+> ⚠️ `estimateWithdrawal()` is limited to **1 request per second** per API key. Over the limit the API responds with HTTP `429` (appCode `7006`) and a `Retry-After` header (RFC 9110). The SDK doesn't expose response headers, so it copies that header's value into `errorObject.retryAfter` — the number of seconds to wait.
+
+> The estimate reflects the address state at the moment of the call. The fee is calculated again when the withdrawal is created; the fee actually charged is returned by `withdraw()` and `getWithdrawal()`.
 
 ### Initiating a Withdrawal
 
@@ -314,11 +348,13 @@ if (response.errorObject) {
 | `amount` | ✅ | Amount to withdraw as a decimal string |
 | `extra` | ❌ | Memo/tag for blockchains that require it (e.g. XRP, TON) |
 
-> ⚠️ Withdrawal endpoints require an IP whitelist configured for your API key in the merchant console, otherwise requests are rejected.
+> ⚠️ Withdrawal endpoints (`estimateWithdrawal()`, `withdraw()`, `getWithdrawal()`) require an IP whitelist configured for your API key in the merchant console, otherwise requests are rejected.
 
 > ⚠️ Withdrawals are available only when `canWithdraw` in `getProject()` is `true`; otherwise `withdraw()` returns appCode `8003`.
 
-Returns `{ id: string }` — the withdrawal ID used to track its status.
+Returns `{ id, amount, transferFee }`: the withdrawal ID used to track its status, the amount sent, and the fee actually charged on top of it.
+
+To tell withdrawal errors apart, check `errorObject.data.reason`: `INSUFFICIENT_BALANCE` (the balance doesn't cover `amount` plus the fee for this address — see `estimateWithdrawal()`), `INVALID_ADDRESS`, `INVALID_CURRENCY`, `INVALID_AMOUNT`.
 
 ---
 
@@ -340,16 +376,18 @@ Returns:
 | Field | Description |
 |-------|-------------|
 | `status` | Current withdrawal status — see table below |
+| `amount` | Amount sent |
+| `transferFee` | Fee charged on top of `amount` |
 | `hash` | Blockchain transaction hash (available once broadcast) |
 
 #### Withdrawal statuses
 
 | Status | Description |
 |--------|-------------|
-| `created` | Withdrawal queued, not yet processed |
-| `pending` | Transaction submitted to the blockchain |
-| `finished` | Transaction confirmed on-chain |
-| `failed` | Withdrawal could not be completed |
+| `pending` | Withdrawal accepted and queued, not yet sent |
+| `sending` | Transaction is being sent to the blockchain |
+| `review` | Withdrawal is on manual review by CryptumPay; contact support if it stays here |
+| `finished` | Transaction sent and confirmed on-chain |
 
 ---
 
@@ -387,6 +425,7 @@ CRYPTUMPAY_API_SECRET=your_api_secret
 | `getOrder(orderId)` | Retrieve order details |
 | `getCurrencies()` | List cryptocurrencies/networks available for payment, with limits and fees |
 | `getProject()` | Get project balance, withdrawal availability and withdrawal currencies |
+| `estimateWithdrawal(params)` | Get the withdrawal fee for a destination address (1 request/second) |
 | `withdraw(params)` | Initiate a crypto withdrawal |
 | `getWithdrawal(params)` | Retrieve withdrawal status |
 

@@ -82,6 +82,7 @@ export type TWithdrawalCurrencyEntry = {
   cryptoCurrency: string;
   cryptoBlockchain: string;
   transferFee: string;
+  transferFeeMin: string;
 };
 
 export type TGetProjectResponse = {
@@ -105,6 +106,21 @@ export type TWithdrawRequest = {
 
 export type TWithdrawResponse = {
   id: string;
+  amount: string;
+  transferFee: string | null;
+};
+
+export type TEstimateWithdrawalRequest = {
+  currency: string;
+  blockchain: string;
+  address: string;
+};
+
+export type TEstimateWithdrawalResponse = {
+  transferFee: string;
+  isAddressDependent: boolean;
+  balance: string;
+  maxAmount: string;
 };
 
 export type TGetWithdrawalRequest = {
@@ -113,6 +129,8 @@ export type TGetWithdrawalRequest = {
 
 export type TGetWithdrawalResponse = {
   status: string;
+  amount: string;
+  transferFee: string | null;
   hash?: string;
 };
 
@@ -128,6 +146,7 @@ export type TErrorResponse = {
     appCode: number;
     data?: any;
     message?: string;
+    retryAfter?: number;
   };
 };
 

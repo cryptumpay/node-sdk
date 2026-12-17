@@ -12,6 +12,8 @@ import {
   TWithdrawResponse,
   TGetWithdrawalRequest,
   TGetWithdrawalResponse,
+  TEstimateWithdrawalRequest,
+  TEstimateWithdrawalResponse,
   TGetCurrenciesResponse,
   TGetProjectResponse,
 } from './types';
@@ -68,6 +70,7 @@ export class CryptumPayClient {
       if (axios.isAxiosError(err)) {
         const errorResponse: TErrorResponse = err.response?.data || {};
         const errorObject = errorResponse.errorObject || {};
+        const retryAfter = Number(err.response?.headers?.['retry-after']);
 
         return {
           data: null,
@@ -76,6 +79,7 @@ export class CryptumPayClient {
             appCode: errorObject.appCode || -1,
             data: errorObject.data,
             message: errorObject.message,
+            ...(Number.isFinite(retryAfter) && retryAfter >= 0 ? { retryAfter } : {}),
           },
         };
       } else {
@@ -109,6 +113,10 @@ export class CryptumPayClient {
 
   public async withdraw (params: TWithdrawRequest): Promise<TResponse<TWithdrawResponse>> {
     return await this.makeRequest<TWithdrawResponse>('/v1/withdraw', 'POST', params);
+  }
+
+  public async estimateWithdrawal (params: TEstimateWithdrawalRequest): Promise<TResponse<TEstimateWithdrawalResponse>> {
+    return await this.makeRequest<TEstimateWithdrawalResponse>('/v1/withdraw/estimate', 'POST', params);
   }
 
   public async getWithdrawal (params: TGetWithdrawalRequest): Promise<TResponse<TGetWithdrawalResponse>> {
