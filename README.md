@@ -312,7 +312,7 @@ Returns:
 
 | Field | Description |
 |-------|-------------|
-| `transferFee` | Fee for a withdrawal to this address right now. If it can't be calculated at the moment, the maximal fee is returned |
+| `transferFee` | Fee for a withdrawal to this address right now |
 | `isAddressDependent` | `true` if the fee in this network depends on the destination address |
 | `balance` | Project balance |
 | `maxAmount` | Largest amount you can withdraw to this address: `max(0, balance − transferFee)` |
